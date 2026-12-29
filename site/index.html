@@ -624,7 +624,7 @@ const spark=m=>m&&m.length?image('spark',m,m.map(bar)):'';
 const menu=matchMedia('(pointer:coarse)').matches&&!!navigator.share;
 // The button keeps its width while it says so, and nothing beside it moves.
 async function copy(button,text,hash){const s=button.querySelector('span');let ok='Copied';
- try{await navigator.clipboard.writeText(location.href.split('#')[0]+hash);button.style.width=button.offsetWidth+'px'}catch{ok='Could not copy'}s.textContent=ok;setTimeout(()=>{s.textContent=text;button.style.width=''},2400)}
+ try{await navigator.clipboard.writeText(new URL(hash,location.href));button.style.width=button.offsetWidth+'px'}catch{ok='Could not copy'}s.textContent=ok;setTimeout(()=>{s.textContent=text;button.style.width=''},2400)}
 // Raise the number at the end when a badge's file changes, so that browsers load it again.
 const badgeFile=k=>`badges/${k}.svg?4`;
 // A badge logo with how many times it was earned.
