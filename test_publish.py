@@ -1,4 +1,4 @@
-import hashlib, json, lzma, re, shutil, tempfile, unittest
+import hashlib, json, lzma, re, shutil, subprocess, tempfile, unittest
 from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
@@ -166,6 +166,40 @@ class Published(unittest.TestCase):
         self.assertEqual({p.stem for p in (self.public / 'rank').iterdir()}, {o['login'].lower() for o in self.data['orgs']})
         first = next(o['login'] for o in self.data['orgs'] if o['rank'] == 1)
         self.assertIn(f'#1 of {len(self.data["orgs"])}<', (self.public / f'rank/{first}.svg').read_text(encoding='utf-8'))
+
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_the_profile_check_knows_the_leaderboard(self):
+        page = (self.public / 'join.html').read_text(encoding='utf-8')
+        code = page[page.index('let RULES'):page.index("document.getElementById('check')")]
+        first = self.data['orgs'][0]
+        accounts = {'users/someone': {'type': 'User', 'location': 'Riyadh', 'company': '@' + first['login'].upper()}, 'orgs/' + first['login'].lower(): {'login': first['login'], 'location': 'Riyadh'},
+                    'users/other': {'type': 'User', 'location': 'Riyadh', 'company': '@tiny'}, 'orgs/tiny': {'login': 'tiny', 'location': 'Riyadh'},
+                    'users/' + first['login']: {'type': 'Organization', 'login': first['login'], 'location': 'Riyadh'}, 'users/tiny': {'type': 'Organization', 'login': 'tiny', 'location': 'Riyadh'}}
+        run = 'const [code,accounts,data,names]=JSON.parse(require("fs").readFileSync(0));global.window=global;const said=(...parts)=>parts.flat().join("");' \
+              'const document={createElement:()=>({}),head:{append(s){if(data)global.DATA=data;setTimeout(data?s.onload:s.onerror)}}};' \
+              'const check=eval(code.replace("function line(","function drawn(")+";const line=said;look");' \
+              'global.fetch=async url=>{const a=accounts[url.split(".com/")[1]];return {status:a?200:404,ok:!!a,json:async()=>a}};(async()=>{const all=[];for(const n of names)all.push(await check(n));console.log(JSON.stringify(all))})()'
+        ask = lambda data: json.loads(subprocess.run(['node', '-e', run], input=json.dumps([code, accounts, data, ['someone', 'other', first['login'], 'tiny']]), stdout=subprocess.PIPE, text=True, check=True, timeout=60).stdout)
+        listed = f"@{first['login']} is number 1 of {len(self.data['orgs'])} on the leaderboard."
+        someone, other, org, small = ask(self.data)
+        self.assertEqual(someone[1], 'okYour organization ' + listed)
+        self.assertIn('asYour organization is @tiny. It isn’t on the leaderboard yet.', other[1])
+        self.assertEqual(org[1], 'ok' + listed)
+        self.assertIn('This organization isn’t on the leaderboard yet.', small[1])
+        someone, other, org, small = ask(None)  # the numbers could not be loaded
+        self.assertEqual((someone[1], other[1]), (f"okYour organization is @{first['login']}.", 'okYour organization is @tiny.'))
+        self.assertEqual(org[1], small[1])
+
+    @unittest.skipUnless(shutil.which('node'), 'needs Node')
+    def test_a_late_update_is_said(self):
+        home = (self.public / 'index.html').read_text(encoding='utf-8')
+        code = re.search(r'id="late" hidden></p><script>(.*?)</script>', home, re.S)[1]
+        run = 'const [code,head,now]=JSON.parse(require("fs").readFileSync(0)),p={hidden:true},document={head:{innerHTML:head},getElementById:()=>p};Date.now=()=>now;eval(code);console.log(JSON.stringify(p))'
+        for after, late in ((0, False), (3, False), (5, True)):
+            now = (DAY - date(1970, 1, 1)).days + after
+            p = json.loads(subprocess.run(['node', '-e', run], input=json.dumps([code, home, now * 864e5]), stdout=subprocess.PIPE, text=True, check=True, timeout=60).stdout)
+            self.assertEqual(p['hidden'], not late, after)
+        self.assertEqual(p['textContent'], f'The daily update is late. These numbers are from {DAY.day} {DAY:%B}.')
 
     def test_what_a_row_says(self):
         rows = {o['login']: o for o in self.data['orgs']}

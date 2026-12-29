@@ -91,17 +91,21 @@ https://github.com/settings/organizations</blockquote><div class="ac"><button ty
 let RULES;const rules=()=>RULES||=Object.fromEntries(Object.entries({{rules}}).map(([k,p])=>[k,new RegExp(k==='alone'?'^(?:'+p+')$':p,k==='claim'?'giu':'iu')]));
 const saudi=t=>{t=(t||'').trim();return RULES.sure.test(t)||RULES.alone.test(t)||RULES.city.test(t)&&!RULES.elsewhere.test(t)};
 const ask=async path=>{const r=await fetch('https://api.github.com/'+path,{headers:{Accept:'application/vnd.github+json'}});if(r.status===404)return null;if(!r.ok)throw r.status;return r.json()};
+// The leaderboard's numbers come with the first check. Everyone gets the same file, so asking for it says nothing about anyone.
+const numbers=()=>window.DATA?Promise.resolve(DATA):new Promise(done=>{const s=document.createElement('script');s.onload=s.onerror=()=>done(window.DATA);s.src='data.js';document.head.append(s)});
+async function standing(login){const d=await numbers(),o=d&&d.orgs.find(o=>o.login.toLowerCase()===login.toLowerCase());return !d?null:o?` is number ${o.rank} of ${d.orgs.length} on the leaderboard.`:''}
+const NEEDS='It is listed once 2 people count for it and nobody makes 95% or more of its score.';
 const SIGNS={ok:'m3.500 8.500 3 3 6-7',no:'m4 4 8 8m0-8-8 8',as:'M8 7.500v4M8 4.500v.010'};
 function line(kind,...parts){const li=document.createElement('li'),p=document.createElement('p'),name=t=>{const b=document.createElement('bdi');b.textContent=t;return b};li.className=kind;
  li.innerHTML=`<svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SIGNS[kind]}"/></svg>`;p.append(...parts.map(x=>Array.isArray(x)?name(x[0]):x));li.append(p);return li}
 async function look(login){try{rules()}catch{return [line('no','This browser is too old for this check. Update it, or use another one.')]}
  const u=await ask('users/'+login);if(!u)return [line('no','GitHub has no account called ',['@'+login],'.')];
  const at=(u.location||'').trim(),where=saudi(at)?line('ok','The location counts: ',[at],'.'):at?line('no','The location doesn’t say it is in Saudi Arabia: ',[at],'. Add the country, or write your city.'):line('no','The location is empty. Write Saudi Arabia or your city.');
- if(u.type==='Organization')return [where,line('as','This is an organization. It is listed once 2 people count for it and nobody makes 95% or more of its score.')];
+ if(u.type==='Organization'){const now=await standing(u.login);return [where,now?line('ok',['@'+u.login],now):line('as',now===''?'This organization isn’t on the leaderboard yet. ':'This is an organization. ',NEEDS)]}
  const company=(u.company||'').trim(),names=[...new Set([...company.matchAll(RULES.claim)].map(m=>m[1].toLowerCase()))],orgs=((await ask(`users/${login}/orgs`))||[]).map(o=>o.login.toLowerCase()),seen={};
  for(const k of names.slice(0,5))seen[k]=await ask('orgs/'+k);
  const real=names.filter(k=>seen[k]),all=new Set([...orgs,...real]),pick=all.size===1?[...all][0]:real.length===1?real[0]:names.length===1?names[0]:null,out=[where];
- if(pick){const o=pick in seen?seen[pick]:await ask('orgs/'+pick);out.push(!o?line('no','GitHub has no organization called ',['@'+pick],'. Check the spelling in Company.'):saudi(o.location)?line('ok','Your organization is ',['@'+o.login],'.'):line('no',['@'+o.login],' has no Saudi location on GitHub, so it isn’t listed. One of its owners can add it.'))}
+ if(pick){const o=pick in seen?seen[pick]:await ask('orgs/'+pick),now=o&&saudi(o.location)&&await standing(o.login);out.push(!o?line('no','GitHub has no organization called ',['@'+pick],'. Check the spelling in Company.'):saudi(o.location)?now?line('ok','Your organization ',['@'+o.login],now):line(now===''?'as':'ok','Your organization is ',['@'+o.login],now===''?'. It isn’t on the leaderboard yet. '+NEEDS:'.'):line('no',['@'+o.login],' has no Saudi location on GitHub, so it isn’t listed. One of its owners can add it.'))}
  else out.push(real.length>1?line('no','Company names more than one organization. Keep only one.'):names.length?line('no','GitHub has no organization with any of the usernames in Company. Check the spelling.'):company?line('no','Company has no @ and username: ',[company],'.'):orgs.length?line('no','You are in several organizations. Name one in Company, with @.'):line('as','Company is empty. If you work for an organization, write @ and its username.'));
  if(!saudi(at)&&pick&&orgs.includes(pick))out[0]=line('as','You show no Saudi location. Public members count for their organization without one.');
  out.push(line('as','Private contributions can’t be checked from here. Step 3 shows where to turn them on.'));return out}

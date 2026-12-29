@@ -77,6 +77,7 @@ body{margin:0}
 .say .lede{font-size:16px}
 
 /* Table */
+.lb .late{margin:0 0 20px;padding:12px 16px;border-radius:12px;background:var(--raised);font-size:15px;line-height:1.45;color:var(--ink)}
 .bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 24px}
 .ctl{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 0 2px}.keys{margin-inline-start:auto}.ctl>.mins:first-child{flex:1 1 130px}.ctl>.mins:first-child .pick{flex:1}.ctl>.mins:first-child .small{position:absolute;clip-path:inset(50%);width:1px;overflow:hidden}.ctl .seg button{padding:0 8px;white-space:nowrap}.lb .ctl .pick{padding:0 32px 0 12px!important;background-position:right 10px center}
 .lb .seg button:disabled{color:var(--muted);opacity:.55;cursor:default;background:none}
@@ -480,6 +481,11 @@ button.s-ib{cursor:pointer;border:0;background:none}.s-id:not(.s-go) button.s-ib
 <!--ranking as text-->
 <main class="wait">
 <div class="wrap">
+<p class="late" id="late" hidden></p><script>
+// Says so when no scan has worked for three days. The date is in the page itself, so nothing moves for it later.
+{const [,made]=/"dateModified":"([\d-]+)"/.exec(document.head.innerHTML)||[],p=document.getElementById('late');
+ if(Date.now()-Date.parse(made)>4*864e5){p.textContent=`The daily update is late. These numbers are from ${new Date(made).toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})}.`;p.hidden=false}}
+</script>
 <div class="bar">
 <div class="tabs" role="group" aria-label="Show">
 <button type="button" id="tab-orgs">Organizations <span class="n"></span></button>
