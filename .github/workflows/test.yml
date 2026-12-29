@@ -25,3 +25,14 @@ jobs:
         run: python3 -B -m unittest discover
       - name: Build the site
         run: python3 -B build.py
+  oldest-python:   # the oldest version that README.md promises
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.9'
+      - run: python -B -m unittest discover
