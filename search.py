@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from html import escape
 from urllib.parse import quote
 
+RULES = 3, '2026-12-27'  # RULES in scan.py, and the first day in history.csv that was scanned with them
 MONTHS = 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'
 
 
@@ -28,6 +29,11 @@ def say(day):
 
 def total(r):
     return f"{r['total']:,} contributions, {r['size']:,} people"
+
+
+def headline(r, of):
+    """The title of a shared link."""
+    return f"{title(r)} is #{r['rank']} of {of} {'cities' if 'ar' in r else 'organizations'} in Saudi Arabia"
 
 
 def summary(r, of):
@@ -62,7 +68,29 @@ def calendar(r, last):
     return f'<div class="cal yr" role="img" aria-label="Contributions by day. Busiest: {say(str(top))}, {max(days):,}.">{halves}</div>'
 
 
-def one_page(r, data, badge):
+def moved(r, history, last):
+    """How far an organization has moved since the last scan that is at least a week old. history: the rows of history.csv.
+    Only days with today's rules count, so a change of rules never looks like a climb or a fall."""
+    day = max((h[0] for h in history if RULES[1] <= h[0] <= str(last - timedelta(7))), default=None)
+    if 'ar' in r or not day:
+        return ''
+    was = next((int(h[2]) for h in history if h[0] == day and h[1].lower() == r['login'].lower()), None)
+    if was is None:
+        return f'New since {say(day)}'
+    up = was - r['rank']
+    return f"<span class=\"ch ch-{'up' if up > 0 else 'down'}\">{'Up' if up > 0 else 'Down'} {abs(up)} {'place' if abs(up) == 1 else 'places'}</span> since {say(day)}" if up else f'Same rank as on {say(day)}'
+
+
+def for_owners(r, picture, url, repository):
+    """What the people of an organization can do with its page. picture: its rank for a README, as an SVG."""
+    text = f"[![Rank on the Saudi Arabia GitHub Leaderboard]({url}rank/{r['login'].lower()}.svg)]({url}#@{r['login']})"
+    wrong = f"https://github.com/{repository}/issues/new?template=1-wrong-or-missing.yml&amp;what={quote('@' + r['login'])}"
+    return (f'<section class="lead own"><h2>Is this your organization?</h2><div class="rp">{picture}<button type="button" class="tl" id="readme" data-text="{escape(text)}"><span aria-live="polite">Copy this rank picture for a README</span></button></div>'
+            f'<p>The picture always shows the latest rank. If someone from your team isn’t counted, send them to <a class="lk" href="join.html">Get on the list</a>. '
+            f'If a number looks wrong, <a class="lk" href="{wrong}" target="_blank" rel="noopener">report it on GitHub</a>.</p></section>')
+
+
+def one_page(r, data, badge, history=()):
     """The text of the page of one organization or city."""
     is_city = 'ar' in r
     rows = data['cities' if is_city else 'orgs']
@@ -91,6 +119,8 @@ def one_page(r, data, badge):
             for b, k, n in badges) + '</ul>' if badges else ''
         picture = f'<span class="av av-o"><img src="{escape(r["avatar"])}" alt="" width="48" height="48"></span>'
         second = f'<p class="small">@{escape(r["login"])}</p>'
+    change = moved(r, history, last)
+    second += f'<p class="small">{change}</p>' if change else ''
     # As on the leaderboard, a line is as long as the score next to the first one's
     def bar(o):
         part = o['total'] / max(rows[0]['total'], 1)

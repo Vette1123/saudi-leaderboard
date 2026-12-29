@@ -603,8 +603,9 @@ function image(cls,m,kids){const e=el('div',cls,...kids);e.setAttribute('role','
 const spark=m=>m&&m.length?image('spark',m,m.map(bar)):'';
 // A phone opens its own share menu for the page.
 const menu=matchMedia('(pointer:coarse)').matches&&!!navigator.share;
-async function copy(button,text,hash){const s=button.querySelector('span');let ok='Link copied';
- try{await navigator.clipboard.writeText(location.href.split('#')[0]+hash)}catch{ok='Copy the page address'}s.textContent=ok;setTimeout(()=>s.textContent=text,2400)}
+// The button keeps its width while it says so, and nothing beside it moves.
+async function copy(button,text,hash){const s=button.querySelector('span');let ok='Copied';
+ try{await navigator.clipboard.writeText(new URL(hash,location.href));button.style.width=button.offsetWidth+'px'}catch{ok='Could not copy'}s.textContent=ok;setTimeout(()=>{s.textContent=text;button.style.width=''},2400)}
 // Raise the number at the end when a badge's file changes, so that browsers load it again.
 const badgeFile=k=>`badges/${k}.svg?4`;
 // A badge logo with how many times it was earned.
@@ -717,7 +718,7 @@ async function paintBoth(c){const {r,other,tall,list}=sharing,both=[r,other],per
 function choose(change){Object.assign(sharing,change);sharing.file=null;const {r,other,k,tall,list}=sharing,d=$('card');
  for(const b of d.querySelectorAll('.pk .bs'))b.setAttribute('aria-pressed',b.value===k);
  for(const b of d.querySelectorAll('.seg button'))b.setAttribute('aria-pressed',(b.value==='tall')===tall);
- const got=!other&&(r.badges||[]).find(b=>b[0]===k),url=location.href.split('#')[0]+(other?pair(r,other):'#@'+r.login),q=encodeURIComponent,of=`${n(D[list].length)} ${noun(list,2)} on the Saudi Arabia GitHub Leaderboard`;
+ const got=!other&&(r.badges||[]).find(b=>b[0]===k),url=new URL(other?pair(r,other):pageOf(r),location.href).href,q=encodeURIComponent,of=`${n(D[list].length)} ${noun(list,2)} on the Saudi Arabia GitHub Leaderboard`;
  const text=(other?`${label(r).trim()} is number ${n(r.rank)} and ${label(other).trim()} is number ${n(other.rank)} of ${of}, with ${n(r.total)} and ${n(other.total)} contributions in the last 365 days.`
   :`${label(r).trim()} is number ${n(r.rank)} of ${of}, with ${n(r.total)} contributions in the last 365 days.${got?`\n\nBadge: ${D.badges[k].name}${got[1]>1?' x'+got[1]:''}. ${D.badges[k].line}`:''}`)+'\n\n'+url;
  const [li,tw,wa]=d.querySelectorAll('.to a');
@@ -748,7 +749,7 @@ function share(r,open,other){const d=$('card'),all=other?[]:r.badges||[];for(con
  d.querySelector('bdi').textContent=[r,other].filter(Boolean).map(o=>label(o).trim()).join(' and ');$('picks').hidden=!all.length;
  d.querySelector('.pk').replaceChildren(...all.map(([k,t])=>{const b=el('button','bs',logo(k,1));b.firstChild.dataset.times=t;b.type='button';b.value=k;b.setAttribute('aria-label',told(k,t));b.onclick=()=>choose({k});return b}));
  for(const b of d.querySelectorAll('.seg button'))b.onclick=()=>choose({tall:b.value==='tall'});
- $('link').onclick=()=>copy($('link'),'Copy link',other?pair(r,other):'#@'+r.login);
+ $('link').onclick=()=>copy($('link'),'Copy link',other?pair(r,other):pageOf(r));
  $('save').onclick=save;
  if($('rp')){$('rp').hidden=!!other;$('rp').firstChild.src=`rank/${r.login.toLowerCase()}.svg`;$('rp').firstChild.alt=`Rank ${r.rank} of ${D.orgs.length}`;$('readme').onclick=()=>readme($('readme'),r)}
  for(const a of d.querySelectorAll('.to a')){a.hidden=phone;a.onclick=post}$('send').hidden=!phone;$('send').onclick=send;$('save').classList.toggle('btn-solid',!phone);
@@ -851,6 +852,8 @@ function versus(a,b){const box=$('vs-b'),q=$('vs-q'),list=D[view],names=r=>label
  link.firstChild.setAttribute('aria-live','polite');link.onclick=()=>copy(link,'Copy link',pair(a,b));card.onclick=()=>share(a,null,b);
  box.replaceChildren(table,chart,el('div','vs-l',...(view==='cities'?[]:[card]),link))}
 // The address of a comparison.
+// The address to share for a row. Organizations and cities have a page of their own (`path` in search.py), and its preview says their rank.
+const pageOf=r=>{const kind=D.orgs.includes(r)?'org/':D.cities.includes(r)?'city/':'';return kind?kind+r.login.toLowerCase().replace(/[^a-z0-9]+/g,'-'):'#@'+r.login};
 const pair=(a,b)=>'#'+view+'?vs='+[a,b].map(r=>encodeURIComponent(r.login)).join();
 // The button that opens the note about who is counted for an organization.
 function whoCounts(text){const b=el('button','why',text);b.type='button';b.setAttribute('aria-haspopup','dialog');b.onclick=()=>$('who').showModal();return b}
@@ -878,7 +881,7 @@ function details(r,phone){const all=ranking(),i=all.indexOf(r),more=el('div','mo
  more.append(el('div','',...charts(r),year));
  const link=el('button','btn',el('span','','Copy link to this rank')),git=el('a','tl','GitHub profile'),button=el('button','btn btn-solid','Share');
  button.type='button';button.onclick=()=>share(r,button.closest('td').querySelector('.shelf [aria-pressed=true] [data-badge]'));link.type='button';
- link.firstChild.setAttribute('aria-live','polite');link.onclick=()=>copy(link,'Copy link to this rank','#cities?q='+encodeURIComponent(r.name));
+ link.firstChild.setAttribute('aria-live','polite');link.onclick=()=>copy(link,'Copy link to this rank',pageOf(r));
  git.href='https://github.com/'+encodeURIComponent(r.login);git.target='_blank';git.rel='noopener';
  // On a phone the buttons come first, so nobody has to scroll past the charts to share.
  const acts=el('div','acts',...(view==='cities'?[...(tabs.includes('people')?[citizens(r)]:[]),link]:[button]),versusButton(r),...(view==='cities'?[]:[git]));
@@ -994,7 +997,7 @@ function route(){for(const d of document.querySelectorAll('dialog[open]'))d.clos
 for(const d of document.querySelectorAll('dialog')){const x=el('button','btn btn-round'),s=icon('close',16);s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');s.setAttribute('stroke-linecap','round');
  x.type='button';x.setAttribute('aria-label','Close');x.append(s);x.onclick=()=>d.close();d.firstElementChild.append(x);
  d.onclick=e=>{if(e.target===d)d.close()}}
-$('share').onclick=()=>{const hash=!D?'':open&&view!=='cities'?'#@'+open.login:address();if(menu)navigator.share({title:document.title,url:location.href.split('#')[0]+hash}).catch(e=>{if(e.name!=='AbortError')copy($('share'),'Share',hash)});else copy($('share'),'Share',hash)};
+$('share').onclick=()=>{const hash=!D?'':open?pageOf(open):address();if(menu)navigator.share({title:document.title,url:new URL(hash,location.href).href}).catch(e=>{if(e.name!=='AbortError')copy($('share'),'Share',hash)});else copy($('share'),'Share',hash)};
 if(D){
  const m=D.meta,failed=+m.failed||0;since=m.since?day(m.since):'';
  running=(m.last||'')>='2027'; // December 2026 is shown as a full month

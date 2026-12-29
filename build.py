@@ -159,7 +159,7 @@ def linked_data(*graph):
     return f"<script type=\"application/ld+json\">{as_script({'@context': 'https://schema.org', '@graph': graph})}</script>"
 
 
-def search_pages(out, home, data):
+def search_pages(out, home, data, history):
     """A page for every listed organization and city, and one that links to them all. Returns their addresses."""
     page, badge = side_page('page', home, data['meta']['updated']), '/' + re.search(r'badges/\$\{k\}\.svg\?\d+', home)[0].replace('${k}', 'KEY')
     every, done = 'All organizations and cities', []
@@ -172,9 +172,12 @@ def search_pages(out, home, data):
             f"All {len(data['orgs'])} organizations and {len(data['cities'])} cities on the leaderboard, with their rank, GitHub contributions and number of people. Updated every day."
         steps = [('Leaderboard', ''), (every, 'all'), *([(name, where)] if r else [])]
         graph = [search.crumbs(URL, *steps), *(search.about(r, URL, data) if r else [])]
+        body = search.one_page(r, data, badge, history) if r else search.all_page(data)
+        if r and 'ar' not in r:
+            body += search.for_owners(r, rank_picture(r['rank'], len(data['orgs'])).strip(), URL, REPOSITORY)
         text = page
-        for mark, value in (('{{title}}', escape(name + (' on GitHub' if r else ''))), ('{{name}}', escape(name)), ('{{description}}', escape(line)), ('{{address}}', URL + where),
-                            ('<!--linked data-->', linked_data(*graph)), ('<!--BODY-->', search.one_page(r, data, badge) if r else search.all_page(data))):
+        for mark, value in (('{{title}}', escape(name + (' on GitHub' if r else ''))), ('{{name}}', escape(name)), ('{{headline}}', escape(search.headline(r, len(data['cities' if 'ar' in r else 'orgs'])) if r else name)), ('{{description}}', escape(line)), ('{{address}}', URL + where),
+                            ('<!--linked data-->', linked_data(*graph)), ('<!--BODY-->', body)):
             text = text.replace(mark, value)
         (out / f'{where}.html').write_text(from_the_root(text), encoding='utf-8')
         done.append(where)
@@ -194,7 +197,8 @@ def build(folder):
     home = (out / 'index.html').read_text(encoding='utf-8')
     home = home.replace('<!--structured data-->', structured(data)).replace('<!--ranking as text-->', as_text(data))
     (out / 'index.html').write_text(home, encoding='utf-8')
-    found = search_pages(out, home, data)
+    past = folder / 'data/history.csv'
+    found = search_pages(out, home, data, [line.split(',') for line in past.read_text(encoding='utf-8').splitlines()[1:]] if past.exists() else [])
     steps = dict(insights='Insights', how='How it works', join='Get on the list')
     for file in out.rglob('*.html'):
         text = file.read_text(encoding='utf-8').replace('<!--all pages-->', f'<a class="lk" href="{"" if file.stem in ("index", *steps) else "/"}all.html">All organizations and cities</a> · ')

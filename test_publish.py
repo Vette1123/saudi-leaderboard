@@ -262,6 +262,27 @@ class Published(unittest.TestCase):
         data['meta'], org['months'] = {'first': '2025-12-25', 'last': '2026-12-28'}, [*range(1, 13)]
         self.assertIn('January includes the days since 25 December 2025, so the months can add up to more', search.one_page(org, data, 'KEY'))
 
+    def test_a_shared_link_says_the_rank(self):
+        for kind, r in [('organizations', self.data['orgs'][0]), ('cities', self.data['cities'][0])]:
+            page = (self.public / f'{search.path(r)}.html').read_text(encoding='utf-8')
+            self.assertIn(f"<meta property=\"og:title\" content=\"{r['name']} is #{r['rank']} of {len(self.data['orgs' if kind == 'organizations' else 'cities'])} {kind} in Saudi Arabia\">", page)
+            self.assertEqual('Is this your organization?' in page, kind == 'organizations')
+        home = (self.public / 'index.html').read_text(encoding='utf-8')
+        self.assertIn("r.login.toLowerCase().replace(/[^a-z0-9]+/g,'-')", home)  # the same address as `path` in search.py
+
+    def test_a_page_says_how_far_an_organization_moved_in_a_week(self):
+        last, org = date(2027, 1, 20), dict(login='Team', rank=3)
+        rows = lambda **ranks: [[day.replace('d', '2027-01-'), 'team', str(rank), '9', '2'] for day, rank in ranks.items()]
+        self.assertEqual(search.moved(org, rows(d14=9, d19=8), last), '')  # nothing is a week old yet
+        self.assertEqual(search.moved(org, rows(d10=9, d13=5, d14=1), last), '<span class="ch ch-up">Up 2 places</span> since 13 January 2027')
+        self.assertEqual(search.moved(org, rows(d11=2), last), '<span class="ch ch-down">Down 1 place</span> since 11 January 2027')  # no scan on the 12th and 13th
+        self.assertEqual(search.moved(org, rows(d13=3), last), 'Same rank as on 13 January 2027')
+        self.assertEqual(search.moved(org, [['2027-01-13', 'other', '1', '9', '2']], last), 'New since 13 January 2027')
+        self.assertEqual(search.moved(org | {'ar': 'x'}, rows(d13=5), last), '')
+        with patch.object(search, 'RULES', (4, '2027-01-14')):
+            self.assertEqual(search.moved(org, rows(d13=5), last), '')  # other rules then
+        self.assertEqual(search.RULES[0], scan.RULES, 'the rules changed: write the new number and the day of the first scan with them in search.py')
+
     def test_names_are_safe_in_the_new_pages(self):
         with self.copy() as folder:
             data = json.loads((folder / 'data/orgs.json').read_text(encoding='utf-8'))

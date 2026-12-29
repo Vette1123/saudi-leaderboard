@@ -15,7 +15,7 @@
 <meta name="description" content="{{description}}">
 <link rel="canonical" href="{{address}}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Saudi Arabia GitHub Leaderboard">
-<meta property="og:url" content="{{address}}"><meta property="og:title" content="{{title}}">
+<meta property="og:url" content="{{address}}"><meta property="og:title" content="{{headline}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:image" content="https://gh-leaderboard.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Who’s shipping in Saudi Arabia: organizations and cities, ranked by GitHub contributions">
@@ -29,7 +29,7 @@
 .lb .bn{font-size:34px;line-height:1;letter-spacing:-.03em;margin-bottom:8px}.hg{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;border-top:1px solid var(--line-strong);padding-top:28px}.hg>section{display:grid;gap:16px;align-content:start;min-width:0}
 .mo{display:grid;gap:8px;font-size:14px}.mo li{display:grid;grid-template-columns:84px minmax(0,1fr) auto;align-items:center;gap:12px}.mo i{height:12px;width:calc(var(--w)*100%);min-width:min(3px,var(--w)*1000px);border-radius:3px;background:var(--bar)}
 .won{display:grid;gap:16px;font-size:14px;line-height:1.4;color:var(--soft)}.won li{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:12px}.won img{display:block}.won b{font-weight:600;color:var(--strong)}
-.near,.all{display:grid;gap:2px;font-size:15px}.near li,.all li{padding:8px 0;line-height:1.5;overflow-wrap:anywhere}.lb .pg .all{list-style:decimal;padding-inline-start:2.2em}.all li::marker{color:var(--soft)}
+.own>p{max-width:68ch}.near,.all{display:grid;gap:2px;font-size:15px}.near li,.all li{padding:8px 0;line-height:1.5;overflow-wrap:anywhere}.lb .pg .all{list-style:decimal;padding-inline-start:2.2em}.all li::marker{color:var(--soft)}
 .hero{position:relative;padding-bottom:32px}.lb .no{font-size:72px;line-height:.9;letter-spacing:-.05em;color:var(--c,var(--strong))}
 .bl{position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line)}.bl::before{content:"";position:absolute;left:0;bottom:0;height:2px;width:calc(var(--w)*100%);border-radius:0 1px 1px 0;background:var(--c,var(--edge))}
 .rows li{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:60px;color:var(--soft)}.rows .fig{font-size:20px}.rows .me{background:var(--wash)}.lb .rows a{overflow-wrap:anywhere}.rows .me b{color:var(--strong);font-weight:500}.rows li>:first-child{padding-inline-start:8px}.rows li>b:last-of-type{padding-inline-end:8px}
@@ -48,8 +48,12 @@
 </div>
 <script>
 /*SUN JS*/
-const share=document.getElementById('share'),say=share.querySelector('span'),was=say.textContent;
-share.onclick=async()=>{const url=document.querySelector('link[rel=canonical]').href;if(matchMedia('(pointer:coarse)').matches&&navigator.share)return navigator.share({title:document.title,url}).catch(()=>{});let done='Copied';share.style.width=share.offsetWidth+'px';try{await navigator.clipboard.writeText(url)}catch{done='Could not copy';share.style.width=''}say.textContent=done;setTimeout(()=>{say.textContent=was;share.style.width=''},2400)};
+// The button keeps its width while it says so, and nothing beside it moves.
+async function copy(button,text){const say=button.querySelector('span'),was=button.was??=say.textContent;let done='Copied';
+ try{await navigator.clipboard.writeText(text);button.style.width=button.offsetWidth+'px'}catch{done='Could not copy'}say.textContent=done;setTimeout(()=>{say.textContent=was;button.style.width=''},2400)}
+const share=document.getElementById('share'),readme=document.getElementById('readme'),url=document.querySelector('link[rel=canonical]').href;
+share.onclick=()=>matchMedia('(pointer:coarse)').matches&&navigator.share?navigator.share({title:document.title,url}).catch(()=>{}):copy(share,url);
+if(readme)readme.onclick=()=>copy(readme,readme.dataset.text);
 </script>
 </body>
 </html>
